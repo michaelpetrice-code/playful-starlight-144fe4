@@ -14,7 +14,7 @@ export function simulateShot(initial,{angle,power,spin=0,side=0,radius=12,maxSte
    if(magnitude(b)>.028)moving=true;
    b.x+=b.vx*dt;b.y+=b.vy*dt;
    const drag=Math.pow(.984,dt);b.vx*=drag;b.vy*=drag;
-   if(b===cue&&b.spin){const forward=b.spin*.0025;const sideways=b.side*.0018;const vx=b.vx,vy=b.vy;b.vx+=vx*forward-vy*sideways;b.vy+=vy*forward+vx*sideways;b.spin*=.995;b.side*=.995}
+   if(b===cue&&(b.spin||b.side)){const forward=b.spin*.0025;const sideways=b.side*.0018;const vx=b.vx,vy=b.vy;b.vx+=vx*forward-vy*sideways;b.vy+=vy*forward+vx*sideways;b.spin*=.995;b.side*=.995}
    for(const [px,py] of TABLE.pockets){if(Math.hypot(b.x-px,b.y-py)<pocketRadius){b.live=false;b.vx=b.vy=0;events.push({type:'pot',ball:b.number??b.n,step});break}}
    if(!b.live)continue;
    if(b.x<TABLE.left+radius||b.x>TABLE.right-radius){b.x=Math.max(TABLE.left+radius,Math.min(TABLE.right-radius,b.x));b.vx*=-restitution;events.push({type:'cushion',ball:b.number??b.n,step});if(firstHit!==null)cushionAfterContact=true}
@@ -34,8 +34,9 @@ export function simulateShot(initial,{angle,power,spin=0,side=0,radius=12,maxSte
    events.push({type:'collision',a:an,b:bn,step});
   }
   if(step%8===0)frames.push(balls.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),live:b.live})));
-  if(!moving){stopped=true;break}
+  if(!moving&&balls.every(b=>!b.live||magnitude(b)<=.028)){stopped=true;break}
  }
+ frames.push(balls.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),live:b.live})));
  return {balls,events,frames,firstHit,cushionAfterContact,stopped,potted:events.filter(e=>e.type==='pot').map(e=>e.ball)};
 }
 /** Basic eight-ball adjudication; excludes break-shot special rules. */
