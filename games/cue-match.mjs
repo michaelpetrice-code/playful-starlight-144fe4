@@ -70,15 +70,18 @@ export function computerCueShot(game,difficulty='normal',random=Math.random){
  const cue=game.balls.find(b=>number(b)===0),targets=legalCueTargets(game),objects=game.balls.filter(b=>b.live&&targets.includes(number(b)));
  const options=[];const radius=game.kind==='snooker'?10:12;
  const clearance=(ax,ay,bx,by,ignore)=>{const dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy;if(len<1e-8)return 0;return game.balls.reduce((min,o)=>{if(!o.live||ignore.includes(o))return min;const t=Math.max(0,Math.min(1,((o.x-ax)*dx+(o.y-ay)*dy)/len));return Math.min(min,Math.hypot(o.x-ax-t*dx,o.y-ay-t*dy));},Infinity);};
- const positions=[{x:cue.x,y:cue.y}];
+ const valid=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=TABLE.left+radius&&x<=TABLE.right-radius&&y>=TABLE.top+radius&&y<=TABLE.bottom-radius&&(game.kind!=='snooker'||(x<=240&&Math.hypot(x-240,y-240)<=74))&&game.balls.every(b=>!b.live||b===cue||Math.hypot(b.x-x,b.y-y)>=2*radius+.1);
+ const positions=game.referee.ballInHand?[]:[{x:cue.x,y:cue.y}];
  if(game.referee.ballInHand){
   const candidates=game.kind==='snooker'?[[166,240],[200,200],[200,280],[230,180],[230,300]]:[[215,240],[215,120],[215,360],[450,120],[450,360],[680,120],[680,360]];
-  for(const [x,y] of candidates)if(x>=TABLE.left+radius&&x<=TABLE.right-radius&&y>=TABLE.top+radius&&y<=TABLE.bottom-radius&&game.balls.every(b=>!b.live||b===cue||Math.hypot(b.x-x,b.y-y)>=2*radius+.1))positions.push({x,y});
+  for(const [x,y] of [[cue.x,cue.y],...candidates])if(valid(x,y))positions.push({x,y});
+  if(!positions.length)for(let x=TABLE.left+radius;x<=TABLE.right-radius&&!positions.length;x+=4)for(let y=TABLE.top+radius;y<=TABLE.bottom-radius;y+=4)if(valid(x,y)){positions.push({x,y});break;}
+  if(!positions.length)throw Error('No legal AI cue-ball placement');
  }
  for(const position of positions)for(const b of objects)for(const [px,py] of TABLE.pockets){const dx=px-b.x,dy=py-b.y,d=Math.hypot(dx,dy),gx=b.x-dx/d*radius*2,gy=b.y-dy/d*radius*2;
-  if(d<1e-6)continue;const travel=Math.hypot(gx-position.x,gy-position.y);if(travel<1e-6)continue;const cut=((gx-position.x)*dx+(gy-position.y)*dy)/(travel*d);const blocked=clearance(position.x,position.y,gx,gy,[cue,b])<2*radius||clearance(b.x,b.y,px,py,[cue,b])<2*radius;const cost=d+travel+(blocked?2500:0)+(cut<0.15?1800:0)+(1-cut)*240;options.push({...(game.referee.ballInHand&&position!==positions[0]?{position}:{}),angle:Math.atan2(gy-position.y,gx-position.x),power:Math.min(19,Math.max(6,(d+travel)/65)),cost});
+  if(d<1e-6)continue;const travel=Math.hypot(gx-position.x,gy-position.y);if(travel<1e-6)continue;const cut=((gx-position.x)*dx+(gy-position.y)*dy)/(travel*d);const blocked=clearance(position.x,position.y,gx,gy,[cue,b])<2*radius||clearance(b.x,b.y,px,py,[cue,b])<2*radius;const cost=d+travel+(blocked?2500:0)+(cut<0.15?1800:0)+(1-cut)*240;options.push({...(game.referee.ballInHand?{position}:{}),angle:Math.atan2(gy-position.y,gx-position.x),power:Math.min(19,Math.max(6,(d+travel)/65)),cost});
  }
- options.sort((a,b)=>a.cost-b.cost);let best=options[0]||{angle:0,power:8};
+ options.sort((a,b)=>a.cost-b.cost);let best=options[0]||{angle:0,power:8,...(game.referee.ballInHand?{position:positions[0]}:{})};
  if(difficulty!=='easy'){
   let value=-Infinity;for(const option of options.slice(0,difficulty==='hard'?12:4)){try{const out=cueTurn(game,{...option,version:game.version,actor:game.referee.turn});const ns=out.game.referee;const score=ns.finished?(ns.winner===game.referee.turn?10000:-10000):ns.ballInHand?-200:out.shot.potted.filter(n=>n!==0).length*60+(ns.turn===game.referee.turn?10:0)-option.cost/200;if(score>value){value=score;best=option;}}catch{}}
  }
