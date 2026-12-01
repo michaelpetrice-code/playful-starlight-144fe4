@@ -91,6 +91,11 @@ function botVisit(){
      const setup=candidates.filter(h=>h.points<remaining&&isCheckout(remaining-h.points));
      if(setup.length)return setup.sort((x,y)=>y.points-x.points)[0];
    }
+   // Find a three-dart checkout (e.g. 170 = T20, T20, bull).
+   if(dartsLeft>2){
+     const setup=candidates.filter(h=>remaining-h.points>1&&candidates.some(second=>remaining-h.points-second.points>1&&isCheckout(remaining-h.points-second.points)));
+     if(setup.length)return setup.sort((x,y)=>y.points-x.points)[0];
+   }
    const safe=candidates.filter(h=>remaining-h.points>=2&&remaining-h.points!==1);
    if(!safe.length)return {points:0,double:false,label:'Miss'};
    return safe.sort((x,y)=>Math.abs(remaining-x.points-40)-Math.abs(remaining-y.points-40))[0];
