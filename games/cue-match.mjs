@@ -70,8 +70,13 @@ export function computerCueShot(game,difficulty='normal',random=Math.random){
  const cue=game.balls.find(b=>number(b)===0),targets=legalCueTargets(game),objects=game.balls.filter(b=>b.live&&targets.includes(number(b)));
  const options=[];const radius=game.kind==='snooker'?10:12;
  const clearance=(ax,ay,bx,by,ignore)=>{const dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy;if(len<1e-8)return 0;return game.balls.reduce((min,o)=>{if(!o.live||ignore.includes(o))return min;const t=Math.max(0,Math.min(1,((o.x-ax)*dx+(o.y-ay)*dy)/len));return Math.min(min,Math.hypot(o.x-ax-t*dx,o.y-ay-t*dy));},Infinity);};
- for(const b of objects)for(const [px,py] of TABLE.pockets){const dx=px-b.x,dy=py-b.y,d=Math.hypot(dx,dy),gx=b.x-dx/d*radius*2,gy=b.y-dy/d*radius*2;
-  if(d<1e-6)continue;const travel=Math.hypot(gx-cue.x,gy-cue.y);if(travel<1e-6)continue;const cut=((gx-cue.x)*dx+(gy-cue.y)*dy)/(travel*d);const blocked=clearance(cue.x,cue.y,gx,gy,[cue,b])<2*radius||clearance(b.x,b.y,px,py,[cue,b])<2*radius;const cost=d+travel+(blocked?2500:0)+(cut<0.15?1800:0)+(1-cut)*240;options.push({angle:Math.atan2(gy-cue.y,gx-cue.x),power:Math.min(19,Math.max(6,(d+travel)/65)),cost});
+ const positions=[{x:cue.x,y:cue.y}];
+ if(game.referee.ballInHand){
+  const candidates=game.kind==='snooker'?[[166,240],[200,200],[200,280],[230,180],[230,300]]:[[215,240],[215,120],[215,360],[450,120],[450,360],[680,120],[680,360]];
+  for(const [x,y] of candidates)if(x>=TABLE.left+radius&&x<=TABLE.right-radius&&y>=TABLE.top+radius&&y<=TABLE.bottom-radius&&game.balls.every(b=>!b.live||b===cue||Math.hypot(b.x-x,b.y-y)>=2*radius+.1))positions.push({x,y});
+ }
+ for(const position of positions)for(const b of objects)for(const [px,py] of TABLE.pockets){const dx=px-b.x,dy=py-b.y,d=Math.hypot(dx,dy),gx=b.x-dx/d*radius*2,gy=b.y-dy/d*radius*2;
+  if(d<1e-6)continue;const travel=Math.hypot(gx-position.x,gy-position.y);if(travel<1e-6)continue;const cut=((gx-position.x)*dx+(gy-position.y)*dy)/(travel*d);const blocked=clearance(position.x,position.y,gx,gy,[cue,b])<2*radius||clearance(b.x,b.y,px,py,[cue,b])<2*radius;const cost=d+travel+(blocked?2500:0)+(cut<0.15?1800:0)+(1-cut)*240;options.push({...(game.referee.ballInHand&&position!==positions[0]?{position}:{}),angle:Math.atan2(gy-position.y,gx-position.x),power:Math.min(19,Math.max(6,(d+travel)/65)),cost});
  }
  options.sort((a,b)=>a.cost-b.cost);let best=options[0]||{angle:0,power:8};
  if(difficulty!=='easy'){
