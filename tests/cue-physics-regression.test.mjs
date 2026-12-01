@@ -36,3 +36,27 @@ test('snooker wrong colour incurs penalty',()=>{
  assert.equal(judgeSnooker({phase:'red',firstHit:7,potted:[7]}).penalty,7);
  assert.equal(judgeSnooker({phase:'red',firstHit:1,potted:[1]}).points,1);
 });
+
+ // Load browser ES modules without changing the static site's package type.
+ const moduleUrl=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64');
+ const refereeUrl=moduleUrl(await readFile(new URL('../cue-referee-v95.js',import.meta.url),'utf8'));
+ const matchSource=await readFile(new URL('../games/cue-match.mjs',import.meta.url),'utf8');
+ const {freshCueGame,computerCueShot,cueTurn}=await import(moduleUrl(matchSource.replace("'../cue-physics-v94.js'",JSON.stringify(moduleUrl(source))).replace("'../cue-referee-v95.js'",JSON.stringify(refereeUrl))));
+ for(const kind of ['pool','snooker'])test(kind+' AI chooses legal ball-in-hand position',()=>{
+  const game=freshCueGame(kind);
+  game.referee.ballInHand=true;
+  game.referee.breakShot=false;
+  Object.assign(game.balls[0],{x:game.balls[1].x,y:game.balls[1].y});
+  const original=structuredClone(game);
+  const shot=computerCueShot(game,'easy',()=>.5);
+  assert.ok(shot.position);
+  const {x,y}=shot.position,r=kind==='snooker'?10:12;
+  assert.ok(game.balls.slice(1).every(b=>!b.live||Math.hypot(b.x-x,b.y-y)>=2*r+.1));
+  if(kind==='snooker')assert.ok(x<=240&&Math.hypot(x-240,y-240)<=74);
+  assert.equal(cueTurn(game,shot).game.version,1);
+  assert.deepEqual(game,original);
+ });
+ test('AI does not submit placement when ball in hand is unavailable',()=>{
+  const game=freshCueGame('pool');
+  assert.equal(computerCueShot(game,'easy',()=>.5).position,undefined);
+ });
