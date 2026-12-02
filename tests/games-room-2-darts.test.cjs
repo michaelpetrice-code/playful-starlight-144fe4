@@ -26,3 +26,31 @@ test('Darts: rings score single, treble, double and bull correctly',()=>{
  assert.equal(hit(280,280-175).points,20);
  assert.equal(hit(280,280-240).points,0);
 });
+
+const choose=new Function(extract('const doubles=Array.from','for(let dart=0;dart<3;dart++)')+';return choose')();
+test('Darts AI: maximum checkout uses three legal darts',()=>{
+ let score=170;
+ for(let left=3;left>0;left--){
+   const h=choose(score,left);
+   assert.equal(h.points,left===1?50:60);
+   const result=apply(score,h);
+   assert.equal(result.bust,false);
+   assert.equal(result.win,left===1);
+   score=result.score;
+ }
+});
+test('Darts AI: every reachable checkout up to 170 is completed with perfect accuracy',()=>{
+ const points=[...new Set([25,50,...Array.from({length:20},(_,i)=>i+1).flatMap(n=>[n,n*2,n*3])])];
+ const doubles=[50,...Array.from({length:20},(_,i)=>(i+1)*2)];
+ for(let total=2;total<=170;total++){
+   const reachable=doubles.some(d=>d===total||points.some(p=>p+d===total||points.some(q=>p+q+d===total)));
+   if(!reachable)continue;
+   let score=total,won=false;
+   for(let left=3;left>0&&!won;left--){
+     const result=apply(score,choose(score,left));
+     assert.equal(result.bust,false,'Bust from '+total);
+     score=result.score;won=result.win;
+   }
+   assert.ok(won,'Missed checkout from '+total);
+ }
+});
